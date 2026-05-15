@@ -1,0 +1,18 @@
+{
+  "name": "酒Lens - 사케 분석기",
+  "short_name": "酒Lens",
+  "description": "사케 병 사진으로 정보와 리뷰를 확인하세요",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f4ef",
+  "theme_color": "#1a1714",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

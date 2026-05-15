@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1714">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>酒Lens</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+JP:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f7f4ef;
+      --card: #ffffff;
+      --ink: #1a1714;
+      --ink-light: #7a736b;
+      --gold: #b8966e;
+      --gold-light: #e8d5b7;
+      --tag-bg: #eee9e0;
+      --border: #e0d9d0;
+      --nav-h: 56px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Noto Sans KR', sans-serif;
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── SCREENS ─────────────────────────── */
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      background: var(--bg);
+    }
+    .screen.active { display: flex; }
+    .screen.has-nav { padding-bottom: calc(var(--nav-h) + var(--safe-bottom)); }
+
+    .screen-body {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* ── BOTTOM NAV ──────────────────────── */
+    #bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: calc(var(--nav-h) + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: stretch;
+      z-index: 200;
+      transition: transform 0.2s ease;
+    }
+    #bottom-nav.hidden { transform: translateY(100%); }
+
+    .nav-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--ink-light);
+      font-family: 'Noto Sans KR', sans-serif;
+      font-size: 10px;
+      letter-spacing: 0.03em;
+      transition: color 0.15s;
+    }
+    .nav-item.active { color: var(--gold); }
+    .nav-item svg { transition: color 0.15s; }
+
+    /* ── SCREEN: SCAN ────────────────────── */
+    #screen-scan {
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      padding-top: var(--safe-top);
+    }
+    .logo-wrap { text-align: center; margin-bottom: 44px; }
+    .logo-kanji {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 60px;
+      color: var(--ink);
+      line-height: 1;
+    }
+    .logo-line { width: 36px; height: 1px; background: var(--gold); margin: 12px auto 0; }
+    .logo-sub {
+      font-size: 10px;
+      letter-spacing: 0.35em;
+      color: var(--ink-light);
+      text-transform: uppercase;
+      margin-top: 8px;
+    }
+
+    .capture-btn {
+      width: 148px; height: 148px;
+      border-radius: 50%;
+      border: none;
+      background: var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 8px 32px rgba(26,23,20,0.2);
+      position: relative;
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+    .capture-btn::after {
+      content: '';
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      border: 1px solid rgba(184,150,110,0.3);
+    }
+    .capture-btn:active { transform: scale(0.95); box-shadow: 0 4px 16px rgba(26,23,20,0.12); }
+    .capture-btn svg { color: var(--gold); }
+    .capture-btn span {
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      color: rgba(255,255,255,0.65);
+      text-transform: uppercase;
+    }
+    .upload-btn {
+      margin-top: 24px;
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--ink-light);
+      font-family: 'Noto Sans KR', sans-serif;
+      font-size: 13px;
+      padding: 9px 22px;
+      border-radius: 40px;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 7px;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .upload-btn:hover { border-color: var(--gold); color: var(--gold); }
+    .scan-hint {
+      margin-top: 36px;
+      text-align: center;
+      color: var(--ink-light);
+      font-size: 12px;
+      line-height: 1.9;
+    }
+
+    /* ── SCREEN: LOADING ─────────────────── */
+    #screen-loading { align-items: center; justify-content: center; gap: 20px; }
+    .loader-ring {
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      border-top-color: var(--gold);
+      animation: spin 0.85s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { font-size: 14px; color: var(--ink-light); }
+
+    /* ── SCREEN: DETAIL ──────────────────── */
+    #screen-detail { background: var(--bg); }
+    .detail-header {
+      background: var(--ink);
+      padding: calc(var(--safe-top) + 16px) 16px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .back-btn {
+      background: none; border: none;
+      color: var(--gold); cursor: pointer;
+      padding: 4px; display: flex; align-items: center;
+      flex-shrink: 0;
+    }
+    .detail-header-name { flex: 1; min-width: 0; }
+    .detail-name-jp {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 19px;
+      color: #fff;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .detail-name-rom { font-size: 11px; color: var(--gold); letter-spacing: 0.1em; margin-top: 2px; }
+    .detail-del-btn {
+      background: none; border: none;
+      color: rgba(255,255,255,0.4);
+      cursor: pointer; padding: 4px;
+      display: flex; align-items: center;
+      flex-shrink: 0;
+    }
+
+    /* ── SCREEN: LIBRARY ─────────────────── */
+    #screen-library {
+      padding-top: calc(var(--safe-top));
+    }
+    .lib-header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px 12px;
+      flex-shrink: 0;
+    }
+    .lib-title { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+    .search-bar {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+    .search-bar svg { color: var(--ink-light); flex-shrink: 0; }
+    .search-bar input {
+      flex: 1; border: none; background: none;
+      font-family: 'Noto Sans KR', sans-serif;
+      font-size: 14px; color: var(--ink);
+      outline: none;
+    }
+    .search-bar input::placeholder { color: var(--ink-light); }
+
+    .lib-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 14px 12px;
+    }
+    .lib-card {
+      background: var(--card);
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+    .lib-card:active { transform: scale(0.97); box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .lib-card-img {
+      width: 100%;
+      aspect-ratio: 3/4;
+      object-fit: cover;
+      background: var(--tag-bg);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .lib-card-img img { width: 100%; height: 100%; object-fit: cover; }
+    .lib-card-img-placeholder {
+      width: 100%; aspect-ratio: 3/4;
+      background: var(--tag-bg);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 32px;
+    }
+    .lib-card-body { padding: 10px 10px 12px; }
+    .lib-card-name {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .lib-card-rom {
+      font-size: 10px; color: var(--ink-light);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+    .lib-card-type {
+      display: inline-block;
+      font-size: 10px;
+      background: var(--gold-light);
+      color: #6b4c1e;
+      border-radius: 4px;
+      padding: 2px 6px;
+      margin-top: 6px;
+    }
+    .lib-card-date {
+      font-size: 10px; color: var(--ink-light); margin-top: 4px;
+    }
+
+    .empty-state {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 60px 24px;
+      text-align: center;
+      gap: 12px;
+    }
+    .empty-state-icon { font-size: 48px; opacity: 0.4; }
+    .empty-state-text { font-size: 14px; color: var(--ink-light); line-height: 1.8; }
+
+    /* ── SCREEN: CALENDAR ────────────────── */
+    #screen-calendar { padding-top: var(--safe-top); }
+    .cal-header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px 10px;
+      flex-shrink: 0;
+    }
+    .cal-title { font-size: 18px; font-weight: 700; margin-bottom: 12px; }
+    .cal-nav {
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .cal-nav-btn {
+      background: none; border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 34px; height: 34px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--ink);
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .cal-nav-btn:hover { border-color: var(--gold); color: var(--gold); }
+    .cal-month-label { font-size: 16px; font-weight: 600; }
+
+    .cal-week-header {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      padding: 8px 12px 4px;
+      flex-shrink: 0;
+    }
+    .cal-week-day {
+      text-align: center;
+      font-size: 10px;
+      color: var(--ink-light);
+      font-weight: 500;
+      letter-spacing: 0.05em;
+    }
+    .cal-week-day:first-child { color: #c0392b; }
+    .cal-week-day:last-child { color: #2980b9; }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      padding: 0 12px 8px;
+      flex-shrink: 0;
+    }
+    .cal-cell {
+      aspect-ratio: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: background 0.1s;
+      position: relative;
+    }
+    .cal-cell.empty { cursor: default; }
+    .cal-cell:not(.empty):hover { background: var(--tag-bg); }
+    .cal-cell.selected { background: var(--ink) !important; }
+    .cal-cell.selected .cal-date { color: #fff; }
+    .cal-cell.selected .cal-dot { background: var(--gold); }
+    .cal-cell.today .cal-date {
+      background: var(--gold);
+      color: #fff;
+      border-radius: 50%;
+      width: 22px; height: 22px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .cal-date { font-size: 13px; font-weight: 500; color: var(--ink); line-height: 1; }
+    .cal-cell:first-child .cal-date,
+    .cal-cell:nth-child(7n+1) .cal-date { color: #c0392b; }
+    .cal-cell:nth-child(7n) .cal-date { color: #2980b9; }
+    .cal-cell.selected .cal-date { color: #fff !important; }
+    .cal-dots { display: flex; gap: 2px; }
+    .cal-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--gold); }
+
+    .cal-day-section {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      border-top: 1px solid var(--border);
+    }
+    .cal-day-label {
+      padding: 12px 16px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-light);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .cal-day-empty {
+      padding: 32px 16px;
+      text-align: center;
+      color: var(--ink-light);
+      font-size: 13px;
+      line-height: 1.8;
+    }
+
+    /* Horizontal sake card (for calendar day list) */
+    .sake-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--card);
+      margin: 0 12px 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .sake-row:active { transform: scale(0.98); }
+    .sake-row-img {
+      width: 52px; height: 52px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: var(--tag-bg);
+      flex-shrink: 0;
+    }
+    .sake-row-img-placeholder {
+      width: 52px; height: 52px;
+      border-radius: 8px;
+      background: var(--tag-bg);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+    .sake-row-info { flex: 1; min-width: 0; }
+    .sake-row-name {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 14px; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .sake-row-rom {
+      font-size: 11px; color: var(--ink-light);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+    .sake-row-type {
+      font-size: 11px;
+      color: var(--gold);
+      margin-top: 3px;
+    }
+
+    /* ── DETAIL CARDS ────────────────────── */
+    .detail-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .card { background: var(--card); border-radius: 14px; padding: 18px; border: 1px solid var(--border); }
+    .card-title {
+      font-size: 10px; font-weight: 700;
+      letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: 12px;
+    }
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .info-label { font-size: 10px; color: var(--ink-light); margin-bottom: 3px; }
+    .info-value { font-size: 14px; font-weight: 500; }
+    .info-value.jp { font-family: 'Noto Serif JP', serif; font-size: 15px; }
+    .info-value.muted { color: var(--ink-light); }
+
+    .tags { display: flex; flex-wrap: wrap; gap: 7px; }
+    .tag {
+      background: var(--tag-bg); color: var(--ink);
+      font-size: 12px; padding: 4px 11px;
+      border-radius: 20px; border: 1px solid var(--border);
+    }
+    .tag.gold { background: var(--gold-light); border-color: var(--gold); color: #6b4c1e; }
+
+    .body-text { font-size: 14px; line-height: 1.85; color: var(--ink); }
+
+    .price-row { display: flex; gap: 24px; }
+    .price-currency { font-size: 10px; color: var(--ink-light); margin-bottom: 4px; }
+    .price-value { font-size: 20px; font-weight: 700; }
+
+    .item-list { display: flex; flex-direction: column; gap: 8px; }
+    .item-row { display: flex; align-items: center; gap: 9px; font-size: 14px; }
+    .item-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
+
+    .detail-img {
+      width: 100%; max-height: 220px;
+      object-fit: cover;
+      border-radius: 12px;
+      margin-bottom: 4px;
+    }
+    .detail-date {
+      font-size: 11px; color: var(--ink-light);
+      letter-spacing: 0.05em; margin-bottom: 2px;
+    }
+
+    .notes-area {
+      width: 100%;
+      font-family: 'Noto Sans KR', sans-serif;
+      font-size: 14px;
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      resize: none;
+      min-height: 80px;
+      line-height: 1.7;
+      background: var(--bg);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .notes-area:focus { border-color: var(--gold); }
+    .notes-saved {
+      font-size: 11px; color: var(--gold);
+      margin-top: 6px; opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .notes-saved.show { opacity: 1; }
+
+    /* ── Sources ─────────────────────────── */
+    .source-list { display: flex; flex-direction: column; gap: 8px; }
+    .source-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; text-decoration: none;
+      transition: border-color 0.15s;
+    }
+    .source-item:active { border-color: var(--gold); }
+    .source-icon {
+      width: 28px; height: 28px; border-radius: 6px;
+      background: var(--tag-bg);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; overflow: hidden; font-size: 14px;
+    }
+    .source-icon img { width: 100%; height: 100%; object-fit: contain; }
+    .source-info { flex: 1; min-width: 0; }
+    .source-title {
+      font-size: 13px; font-weight: 500; color: var(--ink);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .source-domain { font-size: 11px; color: var(--ink-light); margin-top: 2px; }
+    .source-badge {
+      font-size: 10px; padding: 2px 7px; border-radius: 20px; flex-shrink: 0;
+    }
+    .source-badge.review { background: var(--gold-light); color: #6b4c1e; }
+    .source-badge.price  { background: #e0f0e8; color: #2d6a4f; }
+
+    .rating-badge {
+      display: inline-block;
+      background: var(--ink); color: var(--gold);
+      font-size: 15px; font-weight: 700;
+      padding: 3px 10px; border-radius: 6px;
+      margin-bottom: 10px;
+    }
+
+    /* ── Error ───────────────────────────── */
+    .error-card {
+      background: #fff5f5; border: 1px solid #fecaca;
+      border-radius: 14px; padding: 24px;
+      text-align: center; margin: 16px;
+    }
+    .error-text { color: #991b1b; font-size: 14px; line-height: 1.7; }
+    .retry-btn {
+      margin-top: 14px;
+      background: var(--ink); color: #fff;
+      border: none; border-radius: 40px;
+      padding: 10px 22px;
+      font-family: 'Noto Sans KR', sans-serif;
+      font-size: 13px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── BOTTOM NAV ── -->
+<nav id="bottom-nav">
+  <button class="nav-item active" id="nav-scan" onclick="switchTab('scan')">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+      <circle cx="12" cy="13" r="4"/>
+    </svg>
+    <span>스캔</span>
+  </button>
+  <button class="nav-item" id="nav-library" onclick="switchTab('library')">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+      <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+    </svg>
+    <span>라이브러리</span>
+  </button>
+  <button class="nav-item" id="nav-calendar" onclick="switchTab('calendar')">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <rect x="3" y="4" width="18" height="18" rx="2"/>
+      <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
+      <line x1="3" y1="10" x2="21" y2="10"/>
+    </svg>
+    <span>캘린더</span>
+  </button>
+</nav>
+
+<!-- ── SCREEN: SCAN ── -->
+<div id="screen-scan" class="screen has-nav active">
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px;">
+    <div class="logo-wrap">
+      <div class="logo-kanji">酒</div>
+      <div class="logo-line"></div>
+      <div class="logo-sub">Sake Lens</div>
+    </div>
+    <button class="capture-btn" onclick="triggerCamera()">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+        <circle cx="12" cy="13" r="4"/>
+      </svg>
+      <span>촬영</span>
+    </button>
+    <button class="upload-btn" onclick="triggerUpload()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      갤러리에서 선택
+    </button>
+    <p class="scan-hint">사케 병 라벨을 정면으로 찍어주세요<br>일본어 라벨도 인식됩니다</p>
+  </div>
+  <input type="file" id="input-camera" accept="image/*" capture="environment" onchange="handleFile(this)" style="display:none">
+  <input type="file" id="input-gallery" accept="image/*" onchange="handleFile(this)" style="display:none">
+</div>
+
+<!-- ── SCREEN: LOADING ── -->
+<div id="screen-loading" class="screen">
+  <div class="loader-ring" style="margin:auto auto 16px;"></div>
+  <p class="loading-text" id="loading-step" style="margin:0 auto;">분석 중...</p>
+</div>
+
+<!-- ── SCREEN: LIBRARY ── -->
+<div id="screen-library" class="screen has-nav">
+  <div class="lib-header">
+    <div class="lib-title">라이브러리</div>
+    <div class="search-bar">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input type="text" id="lib-search" placeholder="이름, 양조장, 지역 검색..."
+             oninput="searchLibrary(this.value)">
+    </div>
+  </div>
+  <div class="screen-body">
+    <div id="lib-grid" class="lib-grid"></div>
+  </div>
+</div>
+
+<!-- ── SCREEN: CALENDAR ── -->
+<div id="screen-calendar" class="screen has-nav">
+  <div class="cal-header">
+    <div class="cal-title">캘린더</div>
+    <div class="cal-nav">
+      <button class="cal-nav-btn" onclick="changeMonth(-1)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+      </button>
+      <div class="cal-month-label" id="cal-month-label"></div>
+      <button class="cal-nav-btn" onclick="changeMonth(1)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <div class="cal-week-header">
+    <div class="cal-week-day">일</div><div class="cal-week-day">월</div>
+    <div class="cal-week-day">화</div><div class="cal-week-day">수</div>
+    <div class="cal-week-day">목</div><div class="cal-week-day">금</div>
+    <div class="cal-week-day">토</div>
+  </div>
+  <div id="cal-grid" class="cal-grid"></div>
+  <div class="cal-day-section">
+    <div id="cal-day-list"></div>
+  </div>
+</div>
+
+<!-- ── SCREEN: DETAIL ── -->
+<div id="screen-detail" class="screen">
+  <div class="detail-header">
+    <button class="back-btn" onclick="closeDetail()">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+    </button>
+    <div class="detail-header-name">
+      <div class="detail-name-jp" id="detail-name-jp">—</div>
+      <div class="detail-name-rom" id="detail-name-rom"></div>
+    </div>
+    <button class="detail-del-btn" onclick="confirmDelete()" title="삭제">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+        <path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>
+      </svg>
+    </button>
+  </div>
+  <div class="screen-body">
+    <div id="detail-body" class="detail-body"></div>
+  </div>
+</div>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+  }
+
+  // ── State ──────────────────────────────────────────────────────────────
+  let currentTab = 'scan';
+  let detailSource = 'scan';
+  let currentRecord = null;
+  let calYear = new Date().getFullYear();
+  let calMonth = new Date().getMonth() + 1;
+  let calData = {};
+  let selectedDay = null;
+  let libSearchTimer = null;
+
+  // ── Navigation ──────────────────────────────────────────────────────────
+  function showScreen(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(`screen-${name}`).classList.add('active');
+    const noNav = ['loading', 'detail'];
+    document.getElementById('bottom-nav').classList.toggle('hidden', noNav.includes(name));
+  }
+
+  function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+    document.getElementById(`nav-${tab}`).classList.add('active');
+    showScreen(tab);
+    if (tab === 'library') loadLibrary();
+    if (tab === 'calendar') loadCalendar();
+  }
+
+  function openDetail(record, source) {
+    currentRecord = record;
+    detailSource = source || currentTab;
+    renderDetail(record);
+    showScreen('detail');
+  }
+
+  function closeDetail() {
+    showScreen(detailSource === 'scan' ? 'scan' : detailSource);
+    if (detailSource === 'library') loadLibrary();
+    if (detailSource === 'calendar') loadCalendar();
+  }
+
+  // ── Scan ────────────────────────────────────────────────────────────────
+  function triggerCamera() { document.getElementById('input-camera').click(); }
+  function triggerUpload() { document.getElementById('input-gallery').click(); }
+
+  function handleFile(input) {
+    const file = input.files[0];
+    if (!file) return;
+    showScreen('loading');
+    animateLoading();
+    analyzeImage(file);
+    input.value = '';
+  }
+
+  function animateLoading() {
+    const steps = ['라벨 인식 중', '사케 정보 검색 중', '리뷰 수집 중', '결과 정리 중'];
+    let i = 0;
+    const el = document.getElementById('loading-step');
+    clearInterval(window._loadingTimer);
+    window._loadingTimer = setInterval(() => {
+      i = (i + 1) % steps.length;
+      el.textContent = steps[i];
+    }, 2000);
+  }
+
+  async function analyzeImage(file) {
+    const fd = new FormData();
+    fd.append('image', file);
+    try {
+      const res = await fetch('/api/analyze', { method: 'POST', body: fd });
+      const data = await res.json();
+      clearInterval(window._loadingTimer);
+      if (!res.ok || data.error) { showAnalyzeError(data.error); return; }
+
+      // normalize to flat record format
+      const record = {
+        id: data.id,
+        ...data.sake_info,
+        ...data.synthesis,
+        image_url: data.image_url,
+        tasted_at: data.tasted_at,
+        sources: data.sources || [],
+        notes: '',
+      };
+      detailSource = 'scan';
+      openDetail(record, 'scan');
+    } catch (e) {
+      clearInterval(window._loadingTimer);
+      showAnalyzeError('서버와 연결할 수 없습니다. 앱이 실행 중인지 확인해주세요.');
+    }
+  }
+
+  function showAnalyzeError(msg) {
+    currentRecord = null;
+    document.getElementById('detail-name-jp').textContent = '인식 실패';
+    document.getElementById('detail-name-rom').textContent = '';
+    document.getElementById('detail-body').innerHTML = `
+      <div class="error-card">
+        <p style="font-size:28px;margin-bottom:10px;">⚠️</p>
+        <p class="error-text">${msg}</p>
+        <button class="retry-btn" onclick="closeDetail()">다시 시도</button>
+      </div>`;
+    showScreen('detail');
+  }
+
+  // ── Detail Render ────────────────────────────────────────────────────────
+  function renderDetail(r) {
+    document.getElementById('detail-name-jp').textContent =
+      r.name_japanese || r.name_romanized || '알 수 없는 사케';
+    document.getElementById('detail-name-rom').textContent = r.name_romanized || '';
+
+    const body = document.getElementById('detail-body');
+    const rows = [];
+
+    // 사진 + 날짜
+    let topHtml = '';
+    if (r.image_url) {
+      topHtml += `<img class="detail-img" src="${r.image_url}" alt="">`;
+    }
+    if (r.tasted_at) {
+      topHtml += `<p class="detail-date">${formatDatetime(r.tasted_at)}</p>`;
+    }
+    if (topHtml) rows.push(`<div>${topHtml}</div>`);
+
+    // 기본 정보
+    rows.push(card('기본 정보', `
+      <div class="info-grid">
+        ${infoItem('종류', r.type_korean || r.type)}
+        ${infoItem('지역', r.region)}
+        ${infoItem('양조장', r.brewery)}
+        ${infoItem('쌀 종류', r.rice_type)}
+        ${infoItem('알코올', r.alcohol ? r.alcohol + '%' : null)}
+        ${infoItem('정미율', r.polish_rate ? r.polish_rate + '%' : null)}
+      </div>
+      ${r.type ? `<div style="margin-top:10px"><div class="info-label">분류</div><div class="info-value jp">${r.type}</div></div>` : ''}
+    `));
+
+    // 맛 태그
+    const tags = r.flavor_tags || [];
+    if (tags.length) {
+      rows.push(card('맛 특징', `<div class="tags">${tags.map(t => `<span class="tag gold">${t}</span>`).join('')}</div>`));
+    }
+
+    // 설명
+    if (r.description) {
+      rows.push(card('소개', `<p class="body-text">${r.description}</p>`));
+    }
+
+    // 리뷰
+    if (r.review_summary) {
+      const ratingHtml = r.rating ? `<div class="rating-badge">${r.rating}</div>` : '';
+      rows.push(card('리뷰 & 평가', `${ratingHtml}<p class="body-text">${r.review_summary}</p>`));
+    }
+
+    // 가격
+    if (r.price_krw || r.price_jpy) {
+      rows.push(card('예상 가격', `<div class="price-row">
+        ${r.price_krw ? `<div><div class="price-currency">한국 (₩)</div><div class="price-value">${r.price_krw}</div></div>` : ''}
+        ${r.price_jpy ? `<div><div class="price-currency">일본 (¥)</div><div class="price-value">${r.price_jpy}</div></div>` : ''}
+      </div>`));
+    }
+
+    // 음식 페어링
+    const pairing = r.food_pairing || [];
+    if (pairing.length) {
+      rows.push(card('어울리는 음식', `<div class="item-list">${pairing.map(f =>
+        `<div class="item-row"><div class="item-dot"></div>${f}</div>`).join('')}</div>`));
+    }
+
+    // 추천 상황
+    const occasions = r.occasions || [];
+    if (occasions.length) {
+      rows.push(card('이런 날 마시기 좋아요', `<div class="tags">${occasions.map(o =>
+        `<span class="tag">${o}</span>`).join('')}</div>`));
+    }
+
+    // 비슷한 사케
+    const similar = r.similar_sakes || [];
+    if (similar.length) {
+      rows.push(card('비슷한 사케', `<div class="item-list">${similar.map(s =>
+        `<div class="item-row"><div class="item-dot"></div>${s}</div>`).join('')}</div>`));
+    }
+
+    // 출처
+    const sources = r.sources || [];
+    if (sources.length) {
+      const srcHtml = sources.map(s => {
+        const badgeClass = s.type === 'price' ? 'price' : 'review';
+        const badgeLabel = s.type === 'price' ? '가격' : '리뷰';
+        const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(s.domain)}&sz=32`;
+        return `<a class="source-item" href="${s.url}" target="_blank" rel="noopener">
+          <div class="source-icon">
+            <img src="${faviconUrl}" alt="" onerror="this.parentElement.innerHTML='🔗'">
+          </div>
+          <div class="source-info">
+            <div class="source-title">${s.title}</div>
+            <div class="source-domain">${s.domain}</div>
+          </div>
+          <span class="source-badge ${badgeClass}">${badgeLabel}</span>
+        </a>`;
+      }).join('');
+      rows.push(card('출처', `<div class="source-list">${srcHtml}</div>`));
+    }
+
+    // 메모
+    rows.push(card('나의 메모', `
+      <textarea class="notes-area" id="notes-area" placeholder="마신 소감, 구매처, 음식 페어링 등..."
+        onblur="saveNotes()">${r.notes || ''}</textarea>
+      <p class="notes-saved" id="notes-saved">저장됨</p>
+    `));
+
+    body.innerHTML = rows.join('');
+  }
+
+  function card(title, content) {
+    return `<div class="card"><div class="card-title">${title}</div>${content}</div>`;
+  }
+
+  function infoItem(label, value) {
+    const v = value
+      ? `<div class="info-value">${value}</div>`
+      : `<div class="info-value muted">—</div>`;
+    return `<div><div class="info-label">${label}</div>${v}</div>`;
+  }
+
+  async function saveNotes() {
+    if (!currentRecord?.id) return;
+    const notes = document.getElementById('notes-area')?.value || '';
+    currentRecord.notes = notes;
+    await fetch(`/api/record/${currentRecord.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ notes }),
+    });
+    const el = document.getElementById('notes-saved');
+    if (el) { el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1500); }
+  }
+
+  async function confirmDelete() {
+    if (!currentRecord?.id) return;
+    if (!confirm(`"${currentRecord.name_japanese || currentRecord.name_romanized || '이 사케'}"를 삭제할까요?`)) return;
+    await fetch(`/api/record/${currentRecord.id}`, { method: 'DELETE' });
+    closeDetail();
+  }
+
+  // ── Library ──────────────────────────────────────────────────────────────
+  async function loadLibrary(q = '') {
+    const url = q ? `/api/library?q=${encodeURIComponent(q)}` : '/api/library';
+    const res = await fetch(url);
+    const records = await res.json();
+    renderLibraryGrid(records, q);
+  }
+
+  function renderLibraryGrid(records, q) {
+    const grid = document.getElementById('lib-grid');
+    if (!records.length) {
+      grid.innerHTML = '';
+      grid.insertAdjacentHTML('beforeend', `
+        <div class="empty-state" style="grid-column:1/-1">
+          <div class="empty-state-icon">🍶</div>
+          <p class="empty-state-text">${q ? `"${q}"에 대한 결과가 없어요` : '아직 스캔한 사케가 없어요\n사케 병을 찍어 첫 기록을 남겨보세요'}</p>
+        </div>`);
+      return;
+    }
+    grid.innerHTML = records.map(r => `
+      <div class="lib-card" onclick='openDetail(${JSON.stringify(r)}, "library")'>
+        ${r.image_url
+          ? `<div class="lib-card-img"><img src="${r.image_url}" alt="" loading="lazy"></div>`
+          : `<div class="lib-card-img-placeholder">🍶</div>`}
+        <div class="lib-card-body">
+          <div class="lib-card-name">${r.name_japanese || r.name_romanized || '—'}</div>
+          <div class="lib-card-rom">${r.name_romanized || r.brewery || ''}</div>
+          ${r.type_korean ? `<div class="lib-card-type">${r.type_korean}</div>` : ''}
+          <div class="lib-card-date">${formatDate(r.tasted_at)}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  function searchLibrary(q) {
+    clearTimeout(libSearchTimer);
+    libSearchTimer = setTimeout(() => loadLibrary(q.trim()), 300);
+  }
+
+  // ── Calendar ─────────────────────────────────────────────────────────────
+  const MONTHS_KR = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+
+  async function loadCalendar() {
+    document.getElementById('cal-month-label').textContent =
+      `${calYear}년 ${MONTHS_KR[calMonth - 1]}`;
+    const res = await fetch(`/api/calendar/${calYear}/${calMonth}`);
+    const data = await res.json();
+    calData = data.by_day || {};
+    drawGrid();
+    updateDayList();
+  }
+
+  function changeMonth(delta) {
+    calMonth += delta;
+    if (calMonth > 12) { calMonth = 1; calYear++; }
+    if (calMonth < 1)  { calMonth = 12; calYear--; }
+    selectedDay = null;
+    loadCalendar();
+  }
+
+  function drawGrid() {
+    const firstDow = new Date(calYear, calMonth - 1, 1).getDay(); // 0=Sun
+    const daysInMonth = new Date(calYear, calMonth, 0).getDate();
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+
+    let html = '<div class="cal-cell empty"></div>'.repeat(firstDow);
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${calYear}-${pad(calMonth)}-${pad(d)}`;
+      const hasSake = (calData[dateStr] || []).length > 0;
+      const count = hasSake ? calData[dateStr].length : 0;
+      const isToday = dateStr === todayStr;
+      const isSel = dateStr === selectedDay;
+      const dots = hasSake
+        ? `<div class="cal-dots">${'<span class="cal-dot"></span>'.repeat(Math.min(count, 3))}</div>`
+        : '';
+      html += `<div class="cal-cell${isToday?' today':''}${isSel?' selected':''}"
+                    onclick="selectDay('${dateStr}')">
+                 <span class="cal-date">${d}</span>${dots}
+               </div>`;
+    }
+
+    document.getElementById('cal-grid').innerHTML = html;
+  }
+
+  function selectDay(dateStr) {
+    selectedDay = selectedDay === dateStr ? null : dateStr;
+    drawGrid();
+    updateDayList();
+  }
+
+  function updateDayList() {
+    const el = document.getElementById('cal-day-list');
+    if (!selectedDay) {
+      el.innerHTML = `<p class="cal-day-empty">날짜를 선택하면 마신 사케를 볼 수 있어요</p>`;
+      return;
+    }
+    const sakes = calData[selectedDay] || [];
+    const label = formatDate(selectedDay);
+    if (!sakes.length) {
+      el.innerHTML = `<div class="cal-day-label">${label}</div><p class="cal-day-empty">이 날 기록된 사케가 없어요</p>`;
+      return;
+    }
+    el.innerHTML = `<div class="cal-day-label">${label} · ${sakes.length}개</div>` +
+      sakes.map(r => `
+        <div class="sake-row" onclick='openDetail(${JSON.stringify(r)}, "calendar")'>
+          ${r.image_url
+            ? `<img class="sake-row-img" src="${r.image_url}" alt="" loading="lazy">`
+            : `<div class="sake-row-img-placeholder">🍶</div>`}
+          <div class="sake-row-info">
+            <div class="sake-row-name">${r.name_japanese || r.name_romanized || '—'}</div>
+            <div class="sake-row-rom">${r.name_romanized || r.brewery || ''}</div>
+            ${r.type_korean ? `<div class="sake-row-type">${r.type_korean}</div>` : ''}
+          </div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c0b5a8" stroke-width="2">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </div>`).join('');
+  }
+
+  // ── Utils ────────────────────────────────────────────────────────────────
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function formatDate(dt) {
+    if (!dt) return '';
+    const [y, m, d] = dt.split('T')[0].split('-');
+    return `${y}년 ${parseInt(m)}월 ${parseInt(d)}일`;
+  }
+
+  function formatDatetime(dt) {
+    if (!dt) return '';
+    const [date, time] = dt.split(' ');
+    const [y, m, d] = date.split('-');
+    return `${y}년 ${parseInt(m)}월 ${parseInt(d)}일${time ? ' · ' + time.slice(0,5) : ''}`;
+  }
+
+  // ── Init ─────────────────────────────────────────────────────────────────
+  loadCalendar(); // pre-load calendar data silently
+</script>
+</body>
+</html>
